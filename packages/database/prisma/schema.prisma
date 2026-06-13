@@ -1,0 +1,608 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  TEACHER
+  ACCOUNTANT
+  PARENT
+  GUARDIAN
+}
+
+enum ChildStatus {
+  ACTIVE
+  INACTIVE
+  WAITLIST
+}
+
+enum EnrollmentPeriodStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+}
+
+enum EnrollmentStatus {
+  PENDING
+  APPROVED
+  WAITLISTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum PaymentProvider {
+  STRIPE
+  BML
+  CASH
+  BANK_TRANSFER
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  TARDY
+}
+
+enum ActivityType {
+  MEAL
+  NAP
+  BATHROOM
+  ACTIVITY
+  PHOTO
+  MILESTONE
+}
+
+enum DocumentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum IncidentReportStatus {
+  DRAFT
+  REVIEW
+  SHARED_WITH_PARENTS
+}
+
+model Organization {
+  id                String             @id @default(uuid()) @db.Uuid
+  name              String
+  settings          Json               @default("{}")
+  address           String?
+  phone             String?
+  logoUrl           String?            @map("logo_url")
+  parentId          String?            @map("parent_id") @db.Uuid
+  parent            Organization?      @relation("BranchOrganization", fields: [parentId], references: [id])
+  branches          Organization[]     @relation("BranchOrganization")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  users             User[]
+  children          Child[]
+  enrollmentPeriods EnrollmentPeriod[]
+  enrollments       Enrollment[]
+  grades            Grade[]
+  classes           Class[]
+  staff             Staff[]
+  invoices          Invoice[]
+  invoiceLineItems  InvoiceLineItem[]
+  payments          Payment[]
+  messages          Message[]
+  chatGroups        ChatGroup[]
+  chatGroupMembers  ChatGroupMember[]
+  notifications     Notification[]
+  attendance        Attendance[]
+  activityFeed      ActivityFeed[]
+  documents         Document[]
+  incidentReports   IncidentReport[]
+  auditLogs         AuditLog[]
+  documentRequests  DocumentRequest[]
+  calendarEvents    CalendarEvent[]
+  calendarEventRsvps CalendarEventRSVP[]
+  absences          Absence[]
+
+  @@map("organizations")
+}
+
+model User {
+  id              String            @id @default(uuid()) @db.Uuid
+  organizationId  String?           @map("organization_id") @db.Uuid
+  email           String            @unique
+  passwordHash    String            @map("password_hash")
+  phone           String?
+  role            Role              @default(PARENT)
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+  deletedAt       DateTime?         @map("deleted_at")
+  organization    Organization?     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  profile         Profile?
+  staff           Staff?
+  invoices        Invoice[]         @relation("ParentInvoices")
+  messages        Message[]
+  chatMembers     ChatGroupMember[]
+  notifications   Notification[]
+  documents       Document[]
+  incidentReports IncidentReport[]  @relation("ReportedIncidents")
+  auditLogs       AuditLog[]
+  children        ChildParent[]
+  calendarEventRsvps CalendarEventRSVP[]
+  absences          Absence[]
+
+  @@map("users")
+}
+
+model Profile {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @unique @map("user_id") @db.Uuid
+  firstName String   @map("first_name")
+  lastName  String   @map("last_name")
+  avatarUrl String?  @map("avatar_url")
+  spouseFirstName  String?   @map("spouse_first_name")
+  spouseLastName   String?   @map("spouse_last_name")
+  spousePhone      String?   @map("spouse_phone")
+  spouseEmail      String?   @map("spouse_email")
+  emergencyContacts Json     @default("[]") @map("emergency_contacts")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model Child {
+  id                String            @id @default(uuid()) @db.Uuid
+  organizationId    String            @map("organization_id") @db.Uuid
+  classId           String?           @map("class_id") @db.Uuid
+  firstName         String            @map("first_name")
+  lastName          String            @map("last_name")
+  dateOfBirth       DateTime          @map("date_of_birth")
+  gender            String
+  medicalInfo       String?           @map("medical_info")
+  allergies         String?
+  gradeId           String?           @map("grade_id") @db.Uuid
+  status            ChildStatus       @default(ACTIVE)
+  enrollmentDate    DateTime?         @map("enrollment_date")
+  authorizedPickups Json              @default("[]") @map("authorized_pickups")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+  organization      Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  class             Class?            @relation(fields: [classId], references: [id], onDelete: SetNull)
+  grade             Grade?            @relation(fields: [gradeId], references: [id], onDelete: SetNull)
+  enrollments       Enrollment[]
+  invoices          Invoice[]
+  attendance        Attendance[]
+  activityFeed      ActivityFeed[]
+  documents         Document[]
+  incidentReports   IncidentReport[]
+  parents           ChildParent[]
+  documentRequests  DocumentRequest[]
+  rsvps             CalendarEventRSVP[]
+  absences          Absence[]
+
+  @@map("children")
+}
+
+model ChildParent {
+  childId  String @map("child_id") @db.Uuid
+  parentId String @map("parent_id") @db.Uuid
+  child    Child  @relation(fields: [childId], references: [id], onDelete: Cascade)
+  parent   User   @relation(fields: [parentId], references: [id], onDelete: Cascade)
+
+  @@id([childId, parentId])
+  @@map("child_parents")
+}
+
+model EnrollmentPeriod {
+  id             String                 @id @default(uuid()) @db.Uuid
+  organizationId String                 @map("organization_id") @db.Uuid
+  name           String
+  startDate      DateTime               @map("start_date")
+  endDate        DateTime               @map("end_date")
+  capacity       Int                    @default(0)
+  feeStructure   Json                   @default("{}") @map("fee_structure")
+  status         EnrollmentPeriodStatus @default(DRAFT)
+  createdAt      DateTime               @default(now()) @map("created_at")
+  updatedAt      DateTime               @updatedAt @map("updated_at")
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  enrollments    Enrollment[]
+
+  @@map("enrollment_periods")
+}
+
+model Enrollment {
+  id                 String           @id @default(uuid()) @db.Uuid
+  organizationId     String           @map("organization_id") @db.Uuid
+  childId            String           @map("child_id") @db.Uuid
+  enrollmentPeriodId String           @map("enrollment_period_id") @db.Uuid
+  status             EnrollmentStatus @default(PENDING)
+  submittedAt        DateTime         @default(now()) @map("submitted_at")
+  processedAt        DateTime?        @map("processed_at")
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+  organization       Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  child              Child            @relation(fields: [childId], references: [id], onDelete: Cascade)
+  enrollmentPeriod   EnrollmentPeriod @relation(fields: [enrollmentPeriodId], references: [id], onDelete: Cascade)
+
+  @@map("enrollments")
+}
+
+model Grade {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  name           String
+  description    String?
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  classes        Class[]
+  children       Child[]
+  chatGroups     ChatGroup[]
+
+  @@map("grades")
+}
+
+model Class {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  gradeId        String       @map("grade_id") @db.Uuid
+  teacherId      String?      @map("teacher_id") @db.Uuid
+  name           String
+  room           String?
+  capacity       Int
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  grade          Grade        @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+  teacher        Staff?       @relation("ClassTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
+  children       Child[]
+  chatGroups     ChatGroup[]
+  documentRequests DocumentRequest[]
+
+  @@map("classes")
+}
+
+model Staff {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  userId         String       @unique @map("user_id") @db.Uuid
+  role           String
+  status         String       @default("ACTIVE")
+  hireDate       DateTime?    @map("hire_date")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  classesTaught  Class[]      @relation("ClassTeacher")
+
+  @@map("staff")
+}
+
+model Invoice {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  childId        String            @map("child_id") @db.Uuid
+  parentId       String            @map("parent_id") @db.Uuid
+  status         InvoiceStatus     @default(DRAFT)
+  issueDate      DateTime          @map("issue_date")
+  dueDate        DateTime          @map("due_date")
+  subtotal       Int
+  tax            Int
+  total          Int
+  paidAmount     Int               @default(0) @map("paid_amount")
+  pdfUrl         String?           @map("pdf_url")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  child          Child             @relation(fields: [childId], references: [id], onDelete: Cascade)
+  parent         User              @relation("ParentInvoices", fields: [parentId], references: [id], onDelete: Cascade)
+  lineItems      InvoiceLineItem[]
+  payments       Payment[]
+
+  @@map("invoices")
+}
+
+model InvoiceLineItem {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  invoiceId      String       @map("invoice_id") @db.Uuid
+  description    String
+  quantity       Float        @default(1.0)
+  unitAmount     Int          @map("unit_amount")
+  amount         Int
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  invoice        Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("invoice_line_items")
+}
+
+model Payment {
+  id                   String          @id @default(uuid()) @db.Uuid
+  organizationId       String          @map("organization_id") @db.Uuid
+  invoiceId            String          @map("invoice_id") @db.Uuid
+  amount               Int
+  status               PaymentStatus   @default(PENDING)
+  provider             PaymentProvider
+  transactionReference String?         @unique @map("transaction_reference")
+  metadata             Json            @default("{}")
+  createdAt            DateTime        @default(now()) @map("created_at")
+  updatedAt            DateTime        @updatedAt @map("updated_at")
+  organization         Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invoice              Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+model Message {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  chatGroupId    String       @map("chat_group_id") @db.Uuid
+  senderId       String       @map("sender_id") @db.Uuid
+  content        String
+  type           String       @default("TEXT")
+  fileUrl        String?      @map("file_url")
+  fileMetadata   Json?        @map("file_metadata")
+  isSystem       Boolean      @default(false) @map("is_system")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  chatGroup      ChatGroup    @relation(fields: [chatGroupId], references: [id], onDelete: Cascade)
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@map("messages")
+}
+
+model ChatGroup {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  classId        String?           @map("class_id") @db.Uuid
+  gradeId        String?           @map("grade_id") @db.Uuid
+  name           String
+  description    String?
+  isPrivate      Boolean           @default(false) @map("is_private")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  class          Class?            @relation(fields: [classId], references: [id], onDelete: Cascade)
+  grade          Grade?            @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+  messages       Message[]
+  members        ChatGroupMember[]
+
+  @@map("chat_groups")
+}
+
+model ChatGroupMember {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  chatGroupId    String       @map("chat_group_id") @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  joinedAt       DateTime     @default(now()) @map("joined_at")
+  lastReadAt     DateTime     @default(now()) @map("last_read_at")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  chatGroup      ChatGroup    @relation(fields: [chatGroupId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([chatGroupId, userId])
+  @@map("chat_group_members")
+}
+
+model Notification {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String?       @map("organization_id") @db.Uuid
+  userId         String        @map("user_id") @db.Uuid
+  title          String
+  body           String
+  payload        Json          @default("{}")
+  isRead         Boolean       @default(false) @map("is_read")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model Attendance {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  childId        String           @map("child_id") @db.Uuid
+  recordedById   String?          @map("recorded_by_id") @db.Uuid
+  date           DateTime         @db.Date
+  status         AttendanceStatus
+  checkInTime    DateTime?        @map("check_in_time")
+  checkOutTime   DateTime?        @map("check_out_time")
+  notes          String?
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  child          Child            @relation(fields: [childId], references: [id], onDelete: Cascade)
+
+  @@unique([childId, date])
+  @@map("attendance")
+}
+
+model ActivityFeed {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  childId        String       @map("child_id") @db.Uuid
+  loggedById     String?      @map("logged_by_id") @db.Uuid
+  type           ActivityType
+  title          String
+  description    String?
+  payload        Json         @default("{}")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  child          Child        @relation(fields: [childId], references: [id], onDelete: Cascade)
+
+  @@map("activity_feed")
+}
+
+model Document {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  childId        String?        @map("child_id") @db.Uuid
+  userId         String?        @map("user_id") @db.Uuid
+  verifiedById   String?        @map("verified_by_id") @db.Uuid
+  name           String
+  url            String
+  fileType       String         @map("file_type")
+  size           Int
+  status         DocumentStatus @default(PENDING)
+  uploadedAt     DateTime       @default(now()) @map("uploaded_at")
+  verifiedAt     DateTime?      @map("verified_at")
+  rejectionReason String?        @map("rejection_reason")
+  documentRequestId String?      @map("document_request_id") @db.Uuid
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  child          Child?         @relation(fields: [childId], references: [id], onDelete: Cascade)
+  user           User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documentRequest DocumentRequest? @relation(fields: [documentRequestId], references: [id], onDelete: SetNull)
+
+  @@map("documents")
+}
+
+model IncidentReport {
+  id             String               @id @default(uuid()) @db.Uuid
+  organizationId String               @map("organization_id") @db.Uuid
+  childId        String               @map("child_id") @db.Uuid
+  reportedById   String?              @map("reported_by_id") @db.Uuid
+  date           DateTime
+  title          String
+  description    String
+  severity       String?
+  actionTaken    String?              @map("action_taken")
+  staffWitnesses Json                 @default("[]") @map("staff_witnesses")
+  status         IncidentReportStatus @default(DRAFT)
+  acknowledgedAt DateTime?            @map("acknowledged_at")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  child          Child                @relation(fields: [childId], references: [id], onDelete: Cascade)
+  reportedBy     User?                @relation("ReportedIncidents", fields: [reportedById], references: [id], onDelete: SetNull)
+
+  @@map("incident_reports")
+}
+
+model AuditLog {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String?       @map("organization_id") @db.Uuid
+  userId         String?       @map("user_id") @db.Uuid
+  action         String
+  entityName     String        @map("entity_name")
+  entityId       String        @map("entity_id")
+  diff           Json          @default("{}")
+  ipAddress      String?       @map("ip_address")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  user           User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("audit_logs")
+}
+
+enum CalendarEventType {
+  HOLIDAY
+  TRIP
+  MEETING
+  OTHER
+}
+
+enum RSVPResponse {
+  YES
+  NO
+}
+
+model DocumentRequest {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  classId        String?        @map("class_id") @db.Uuid
+  childId        String?        @map("child_id") @db.Uuid
+  name           String
+  description    String?
+  dueDate        DateTime?      @map("due_date")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  class          Class?         @relation(fields: [classId], references: [id], onDelete: SetNull)
+  child          Child?         @relation(fields: [childId], references: [id], onDelete: Cascade)
+  submissions    Document[]
+
+  @@map("document_requests")
+}
+
+model CalendarEvent {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  title          String
+  description    String?
+  dateTime       DateTime          @map("date_time")
+  type           CalendarEventType
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  rsvps          CalendarEventRSVP[]
+
+  @@map("calendar_events")
+}
+
+model CalendarEventRSVP {
+  id              String        @id @default(uuid()) @db.Uuid
+  organizationId  String        @map("organization_id") @db.Uuid
+  calendarEventId String        @map("calendar_event_id") @db.Uuid
+  parentUserId    String        @map("parent_user_id") @db.Uuid
+  childId         String        @map("child_id") @db.Uuid
+  response        RSVPResponse
+  notes           String?
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  calendarEvent   CalendarEvent @relation(fields: [calendarEventId], references: [id], onDelete: Cascade)
+  parentUser      User          @relation(fields: [parentUserId], references: [id], onDelete: Cascade)
+  child           Child         @relation(fields: [childId], references: [id], onDelete: Cascade)
+
+  @@unique([calendarEventId, parentUserId, childId])
+  @@map("calendar_event_rsvps")
+}
+
+model Absence {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  childId        String       @map("child_id") @db.Uuid
+  parentUserId   String       @map("parent_user_id") @db.Uuid
+  startDate      DateTime     @map("start_date")
+  endDate        DateTime     @map("end_date")
+  reason         String
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  child          Child        @relation(fields: [childId], references: [id], onDelete: Cascade)
+  parentUser     User         @relation(fields: [parentUserId], references: [id], onDelete: Cascade)
+
+  @@map("absences")
+}

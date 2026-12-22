@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { io, Socket } from 'socket.io-client';
-import { api } from '../../../../lib/api';
+import { api, UserContext } from '../../../../lib/api';
 import {
   Send,
   Paperclip,
@@ -12,19 +12,23 @@ import {
   User,
   ArrowLeft,
   Loader2,
-  Play,
   FileText,
   X,
-  Plus,
   Compass
 } from 'lucide-react';
+
+interface FileMetadata {
+  name?: string;
+  size?: number;
+  mimeType?: string;
+}
 
 interface Message {
   id: string;
   content: string;
   type: 'TEXT' | 'DOCUMENT' | 'PHOTO' | 'VIDEO';
   fileUrl: string | null;
-  fileMetadata: any | null;
+  fileMetadata: FileMetadata | null;
   isSystem: boolean;
   createdAt: string;
   sender: {
@@ -66,11 +70,11 @@ export default function ChatPage() {
   const searchParams = useSearchParams();
   const targetUserId = searchParams.get('userId');
 
-  const [currentUser, setCurrentUser] = useState<any | null>(null);
+  const [currentUser, setCurrentUser] = useState<UserContext | null>(null);
   const [groups, setGroups] = useState<ChatGroup[]>([]);
   const [selectedGroup, setSelectedGroup] = useState<ChatGroup | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -81,14 +85,14 @@ export default function ChatPage() {
   const [uploading, setUploading] = useState(false);
 
   // Sockets
-  const [socket, setSocket] = useState<Socket | null>(null);
+  const [, setSocket] = useState<Socket | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Load user profile & groups
   useEffect(() => {
     async function init() {
       setLoading(true);
-      const profileRes = await api.get<any>('/profiles/me');
+      const profileRes = await api.get<UserContext>('/profiles/me');
       if (profileRes.success && profileRes.data) {
         setCurrentUser(profileRes.data);
         await loadGroups(profileRes.data.role, targetUserId);
@@ -232,7 +236,7 @@ export default function ChatPage() {
   // Uppy Direct Upload mock helper
   const uploadAttachment = async (file: File): Promise<string> => {
     // 1. Get presigned upload parameters
-    const res = await api.get<any>(`/chat/presigned-url?filename=${encodeURIComponent(file.name)}&contentType=${encodeURIComponent(file.type)}`);
+    const res = await api.get<{ uploadUrl: string; fileUrl: string; isMock?: boolean }>(`/chat/presigned-url?filename=${encodeURIComponent(file.name)}&contentType=${encodeURIComponent(file.type)}`);
     if (!res.success || !res.data) {
       throw new Error(res.error?.message || 'Failed to sign attachment upload');
     }
@@ -295,7 +299,7 @@ export default function ChatPage() {
 
     setUploading(true);
     let fileUrl: string | null = null;
-    let fileMetadata: any = null;
+    let fileMetadata: FileMetadata | null = null;
 
     try {
       if (attachment) {
@@ -322,8 +326,9 @@ export default function ChatPage() {
       } else {
         setErrorMsg(res.error?.message || 'Failed to dispatch message.');
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Attachment upload failed.');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Attachment upload failed.';
+      setErrorMsg(message);
     } finally {
       setUploading(false);
     }

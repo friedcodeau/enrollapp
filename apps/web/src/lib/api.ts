@@ -6,7 +6,15 @@ export interface UserContext {
   id: string;
   email: string;
   role: string;
+  phone?: string | null;
   organizationId: string | null;
+  organization?: {
+    id?: string;
+    name?: string;
+    address?: string | null;
+    phone?: string | null;
+    logoUrl?: string | null;
+  } | null;
   profile: {
     firstName: string;
     lastName: string;

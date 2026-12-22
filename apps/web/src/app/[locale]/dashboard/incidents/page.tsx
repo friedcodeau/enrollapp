@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { api } from '../../../../lib/api';
+import { api, UserContext } from '../../../../lib/api';
 import {
   ArrowLeft,
   AlertTriangle,
@@ -10,8 +10,6 @@ import {
   Loader2,
   FileText,
   Clock,
-  Shield,
-  Eye,
   Check
 } from 'lucide-react';
 
@@ -22,7 +20,7 @@ interface IncidentReportRecord {
   description: string;
   severity: string | null;
   actionTaken: string | null;
-  staffWitnesses: string[] | any;
+  staffWitnesses: string[] | null;
   status: string;
   acknowledgedAt: string | null;
   child: {
@@ -32,20 +30,20 @@ interface IncidentReportRecord {
   };
 }
 
-interface ClassOption {
-  id: string;
-  name: string;
-  children?: any[];
-}
-
 interface StudentOption {
   id: string;
   firstName: string;
   lastName: string;
 }
 
+interface ClassOption {
+  id: string;
+  name: string;
+  children?: StudentOption[];
+}
+
 export default function IncidentsPage() {
-  const [currentUser, setCurrentUser] = useState<any | null>(null);
+  const [currentUser, setCurrentUser] = useState<UserContext | null>(null);
   const [incidents, setIncidents] = useState<IncidentReportRecord[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [students, setStudents] = useState<StudentOption[]>([]);
@@ -74,7 +72,7 @@ export default function IncidentsPage() {
   useEffect(() => {
     async function init() {
       setLoading(true);
-      const profileRes = await api.get<any>('/profiles/me');
+      const profileRes = await api.get<UserContext>('/profiles/me');
       if (profileRes.success && profileRes.data) {
         setCurrentUser(profileRes.data);
         await fetchIncidents();
@@ -102,7 +100,7 @@ export default function IncidentsPage() {
     if (selectedClassId && currentUser?.role !== 'PARENT') {
       const cls = classes.find(c => c.id === selectedClassId);
       if (cls && cls.children) {
-        const studentList = cls.children.map((c: any) => ({
+        const studentList = cls.children.map((c) => ({
           id: c.id,
           firstName: c.firstName,
           lastName: c.lastName
@@ -153,7 +151,7 @@ export default function IncidentsPage() {
       staffWitnesses: witnessesList
     };
 
-    const res = await api.post<any>('/operations/incidents', payload);
+    const res = await api.post<unknown>('/operations/incidents', payload);
     setSubmitting(false);
 
     if (res.success) {
@@ -171,7 +169,7 @@ export default function IncidentsPage() {
   const handleAcknowledgeReport = async (reportId: string) => {
     setErrorMsg(null);
     setSuccessMsg(null);
-    const res = await api.post<any>(`/operations/incidents/${reportId}/acknowledge`, {});
+    const res = await api.post<unknown>(`/operations/incidents/${reportId}/acknowledge`, {});
     if (res.success) {
       setSuccessMsg('Incident report successfully acknowledged.');
       if (viewingIncident && viewingIncident.id === reportId) {

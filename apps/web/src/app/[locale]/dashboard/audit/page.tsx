@@ -20,7 +20,7 @@ interface AuditRecord {
   action: string;
   entityName: string;
   entityId: string;
-  diff: any;
+  diff: unknown;
   ipAddress: string | null;
   createdAt: string;
   user?: {
@@ -48,7 +48,7 @@ export default function AuditPage() {
 
   async function fetchLogs(pageNum: number) {
     setLoading(true);
-    const res = await api.get<any>(`/operations/audit-logs?page=${pageNum}&limit=12`);
+    const res = await api.get<{ logs: AuditRecord[]; pagination: { totalPages?: number } }>(`/operations/audit-logs?page=${pageNum}&limit=12`);
     if (res.success && res.data) {
       setLogs(res.data.logs);
       setTotalPages(res.data.pagination.totalPages || 1);

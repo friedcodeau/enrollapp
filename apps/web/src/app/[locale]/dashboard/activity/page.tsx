@@ -1,12 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { api } from '../../../../lib/api';
+import { api, UserContext } from '../../../../lib/api';
 import {
   ArrowLeft,
   Camera,
   Heart,
-  Plus,
   Loader2,
   Users,
   User,
@@ -15,7 +14,6 @@ import {
   Smile,
   Image as ImageIcon,
   Compass,
-  Check,
   Send,
   X
 } from 'lucide-react';
@@ -25,7 +23,7 @@ interface ActivityFeedRecord {
   type: 'MEAL' | 'NAP' | 'BATHROOM' | 'ACTIVITY' | 'PHOTO' | 'MILESTONE';
   title: string;
   description: string | null;
-  payload: { photoUrl?: string } | any;
+  payload: { photoUrl?: string } | null;
   createdAt: string;
   child: {
     id: string;
@@ -34,19 +32,20 @@ interface ActivityFeedRecord {
   };
 }
 
-interface ClassOption {
-  id: string;
-  name: string;
-}
-
 interface StudentOption {
   id: string;
   firstName: string;
   lastName: string;
 }
 
+interface ClassOption {
+  id: string;
+  name: string;
+  children?: StudentOption[];
+}
+
 export default function ActivityPage() {
-  const [currentUser, setCurrentUser] = useState<any | null>(null);
+  const [currentUser, setCurrentUser] = useState<UserContext | null>(null);
   const [activities, setActivities] = useState<ActivityFeedRecord[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [students, setStudents] = useState<StudentOption[]>([]);
@@ -70,14 +69,14 @@ export default function ActivityPage() {
   useEffect(() => {
     async function init() {
       setLoading(true);
-      const profileRes = await api.get<any>('/profiles/me');
+      const profileRes = await api.get<UserContext>('/profiles/me');
       if (profileRes.success && profileRes.data) {
         setCurrentUser(profileRes.data);
         await fetchActivities();
 
         if (profileRes.data.role !== 'PARENT') {
           // Fetch classes for teacher/admin
-          const classesRes = await api.get<any[]>('/classes');
+          const classesRes = await api.get<ClassOption[]>('/classes');
           if (classesRes.success && classesRes.data) {
             setClasses(classesRes.data);
             if (classesRes.data.length > 0) {
@@ -101,11 +100,11 @@ export default function ActivityPage() {
   }, [selectedClassId, currentUser]);
 
   async function fetchClassStudents(classId: string) {
-    const res = await api.get<any>(`/classes`);
+    const res = await api.get<ClassOption[]>(`/classes`);
     if (res.success && res.data) {
-      const cls = res.data.find((c: any) => c.id === classId);
+      const cls = res.data.find((c) => c.id === classId);
       if (cls && cls.children) {
-        const studentList = cls.children.map((c: any) => ({
+        const studentList = cls.children.map((c) => ({
           id: c.id,
           firstName: c.firstName,
           lastName: c.lastName
@@ -130,7 +129,7 @@ export default function ActivityPage() {
   // Upload attachment helper (reusing presigned + local fallback)
   const uploadAttachment = async (file: File): Promise<string> => {
     setUploading(true);
-    const res = await api.get<any>(`/chat/presigned-url?filename=${encodeURIComponent(file.name)}&contentType=${encodeURIComponent(file.type)}`);
+    const res = await api.get<{ uploadUrl: string; fileUrl: string; isMock?: boolean }>(`/chat/presigned-url?filename=${encodeURIComponent(file.name)}&contentType=${encodeURIComponent(file.type)}`);
     if (!res.success || !res.data) {
       throw new Error(res.error?.message || 'Failed to sign attachment upload');
     }
@@ -203,7 +202,7 @@ export default function ActivityPage() {
         photoUrl
       };
 
-      const res = await api.post<any>('/operations/activity', payload);
+      const res = await api.post<unknown>('/operations/activity', payload);
       if (res.success) {
         setTitle('');
         setDescription('');
@@ -212,8 +211,9 @@ export default function ActivityPage() {
       } else {
         setErrorMsg(res.error?.message || 'Failed to post activity.');
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'File upload or submission failed.');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'File upload or submission failed.';
+      setErrorMsg(message);
     } finally {
       setSubmitting(false);
     }
@@ -330,7 +330,7 @@ export default function ActivityPage() {
                   <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Activity Type</label>
                   <select
                     value={activityType}
-                    onChange={(e) => setActivityType(e.target.value as any)}
+                    onChange={(e) => setActivityType(e.target.value as ActivityFeedRecord['type'])}
                     className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
                   >
                     <option value="ACTIVITY">Activity Update</option>
@@ -473,7 +473,7 @@ export default function ActivityPage() {
                           <div className="rounded-xl overflow-hidden border border-slate-950/20 max-w-sm bg-slate-950/40">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img 
-                              src={act.payload.photoUrl} 
+                              src={act.payload?.photoUrl} 
                               alt="Activity attachment" 
                               className="max-h-60 w-full object-cover hover:scale-[1.02] transition duration-200" 
                             />

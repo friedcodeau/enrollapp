@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { api } from '../../../../lib/api';
-import { Calendar, Users, DollarSign, Plus, Link as LinkIcon, X, Copy, Check } from 'lucide-react';
+import { Calendar, Users, Plus, Link as LinkIcon, X, Copy, Check } from 'lucide-react';
 
 interface EnrollmentPeriod {
   id: string;
@@ -26,7 +26,7 @@ export default function EnrollmentPeriodsPage() {
   // Modal states
   const [createOpen, setCreateOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [selectedPeriod, setSelectedPeriod] = useState<EnrollmentPeriod | null>(null);
+  const [, setSelectedPeriod] = useState<EnrollmentPeriod | null>(null);
   const [shareData, setShareData] = useState<{ sharableLink: string; qrCodeUrl: string } | null>(null);
   const [shareLoading, setShareLoading] = useState(false);
   const [copied, setCopied] = useState(false);

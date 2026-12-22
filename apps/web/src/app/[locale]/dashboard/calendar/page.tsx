@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { api } from '../../../../lib/api';
+import { api, UserContext } from '../../../../lib/api';
 import {
   ArrowLeft,
   Calendar,
@@ -11,9 +11,6 @@ import {
   AlertCircle,
   Loader2,
   Clock,
-  MapPin,
-  FileText,
-  UserCheck,
   CheckCircle2,
   XCircle
 } from 'lucide-react';
@@ -44,7 +41,7 @@ interface ChildOption {
 }
 
 export default function CalendarPage() {
-  const [currentUser, setCurrentUser] = useState<any | null>(null);
+  const [currentUser, setCurrentUser] = useState<UserContext | null>(null);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [children, setChildren] = useState<ChildOption[]>([]);
 
@@ -60,7 +57,7 @@ export default function CalendarPage() {
   const [evtType, setEvtType] = useState<'HOLIDAY' | 'TRIP' | 'MEETING' | 'OTHER'>('MEETING');
 
   // Detailed RSVP Modal State (Staff)
-  const [activeEventDetails, setActiveEventDetails] = useState<any | null>(null);
+  const [activeEventDetails, setActiveEventDetails] = useState<(CalendarEvent & { rsvps?: RSVPRecord[] }) | null>(null);
   const [detailedRsvps, setDetailedRsvps] = useState<RSVPRecord[]>([]);
 
   // RSVP Form State for Parents
@@ -71,13 +68,13 @@ export default function CalendarPage() {
   useEffect(() => {
     async function init() {
       setLoading(true);
-      const profileRes = await api.get<any>('/profiles/me');
+      const profileRes = await api.get<UserContext>('/profiles/me');
       if (profileRes.success && profileRes.data) {
         setCurrentUser(profileRes.data);
         await fetchEvents();
         
         if (profileRes.data.role === 'PARENT') {
-          const childrenRes = await api.get<any>('/children');
+          const childrenRes = await api.get<ChildOption[]>('/children');
           if (childrenRes.success && childrenRes.data) {
             setChildren(childrenRes.data);
             if (childrenRes.data.length > 0) setSelectedChildId(childrenRes.data[0].id);
@@ -101,7 +98,7 @@ export default function CalendarPage() {
   // Fetch RSVP detail logs (Staff only)
   async function viewEventDetails(eventId: string) {
     setActionLoading(true);
-    const res = await api.get<any>(`/operations/calendar/${eventId}`);
+    const res = await api.get<CalendarEvent & { rsvps?: RSVPRecord[] }>(`/operations/calendar/${eventId}`);
     setActionLoading(false);
 
     if (res.success && res.data) {
@@ -121,7 +118,7 @@ export default function CalendarPage() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const res = await api.post<any>(`/operations/calendar/${eventId}/rsvp`, {
+    const res = await api.post<unknown>(`/operations/calendar/${eventId}/rsvp`, {
       childId: selectedChildId,
       response: rsvpResponse,
       notes: rsvpNotes.trim() || undefined
@@ -153,7 +150,7 @@ export default function CalendarPage() {
       type: evtType
     };
 
-    const res = await api.post<any>('/operations/calendar', payload);
+    const res = await api.post<unknown>('/operations/calendar', payload);
     setActionLoading(false);
 
     if (res.success) {
@@ -286,7 +283,7 @@ export default function CalendarPage() {
                     <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Event Type</label>
                     <select
                       value={evtType}
-                      onChange={(e) => setEvtType(e.target.value as any)}
+                      onChange={(e) => setEvtType(e.target.value as CalendarEvent['type'])}
                       className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
                     >
                       <option value="MEETING">Parent-Teacher Meeting</option>

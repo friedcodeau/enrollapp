@@ -25,10 +25,10 @@ export default function BusinessOnboardingPage() {
 
   useEffect(() => {
     async function loadData() {
-      const res = await api.get('/profiles/me');
+      const res = await api.get<UserContext>('/profiles/me');
       setFetching(false);
       if (res.success && res.data) {
-        const u = res.data as any;
+        const u = res.data;
         setValue('name', u.organization?.name || '');
         setValue('address', u.organization?.address || '');
         setValue('phone', u.organization?.phone || '');

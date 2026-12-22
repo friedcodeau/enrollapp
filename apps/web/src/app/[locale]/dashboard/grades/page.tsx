@@ -11,9 +11,7 @@ import {
   FolderPlus, 
   Users, 
   ArrowLeft,
-  X,
-  User,
-  Hash
+  X
 } from 'lucide-react';
 
 interface Profile {
@@ -136,7 +134,7 @@ export default function GradesClassesPage() {
           .map(e => e.child);
         setApprovedChildren(approved);
       }
-    } catch (err) {
+    } catch {
       setErrorMsg('An error occurred while loading dashboard data.');
     } finally {
       setLoading(false);

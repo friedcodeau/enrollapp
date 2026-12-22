@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { api } from '../../../../lib/api';
+import { api, UserContext } from '../../../../lib/api';
 import {
   ArrowLeft,
   Calendar,
@@ -10,7 +10,6 @@ import {
   UserX,
   Loader2,
   Check,
-  AlertCircle,
   Plus,
   FileText,
   Inbox
@@ -66,7 +65,7 @@ interface AbsenceRecord {
 }
 
 export default function AttendancePage() {
-  const [currentUser, setCurrentUser] = useState<any | null>(null);
+  const [currentUser, setCurrentUser] = useState<UserContext | null>(null);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [children, setChildren] = useState<ChildOption[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<string>('');
@@ -98,7 +97,7 @@ export default function AttendancePage() {
   useEffect(() => {
     async function init() {
       setLoading(true);
-      const profileRes = await api.get<any>('/profiles/me');
+      const profileRes = await api.get<UserContext>('/profiles/me');
       if (profileRes.success && profileRes.data) {
         const user = profileRes.data;
         setCurrentUser(user);
@@ -114,7 +113,7 @@ export default function AttendancePage() {
           await fetchAbsences();
         } else {
           // Fetch classes for staff
-          const classesRes = await api.get<any[]>('/classes');
+          const classesRes = await api.get<ClassOption[]>('/classes');
           if (classesRes.success && classesRes.data) {
             setClasses(classesRes.data);
             if (classesRes.data.length > 0) {
@@ -179,7 +178,7 @@ export default function AttendancePage() {
       notes: noteInputs[childId] || ''
     };
 
-    const res = await api.post<any>('/operations/attendance', payload);
+    const res = await api.post<unknown>('/operations/attendance', payload);
     setUpdatingIds(prev => ({ ...prev, [childId]: false }));
 
     if (res.success) {
@@ -203,7 +202,7 @@ export default function AttendancePage() {
       notes: noteInputs[childId] || ''
     };
 
-    const res = await api.post<any>('/operations/attendance', payload);
+    const res = await api.post<unknown>('/operations/attendance', payload);
     setUpdatingIds(prev => ({ ...prev, [childId]: false }));
 
     if (res.success) {
@@ -228,7 +227,7 @@ export default function AttendancePage() {
       notes: noteInputs[childId] || ''
     };
 
-    const res = await api.post<any>('/operations/attendance', payload);
+    const res = await api.post<unknown>('/operations/attendance', payload);
     setUpdatingIds(prev => ({ ...prev, [childId]: false }));
 
     if (res.success) {
@@ -254,7 +253,7 @@ export default function AttendancePage() {
       reason: absReason.trim()
     };
 
-    const res = await api.post<any>('/operations/absences', payload);
+    const res = await api.post<unknown>('/operations/absences', payload);
     setActionLoading(false);
 
     if (res.success) {

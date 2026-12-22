@@ -35,10 +35,10 @@ export default function ParentOnboardingPage() {
 
   useEffect(() => {
     async function loadData() {
-      const res = await api.get('/profiles/me');
+      const res = await api.get<UserContext>('/profiles/me');
       setFetching(false);
       if (res.success && res.data) {
-        const u = res.data as any;
+        const u = res.data;
         setValue('firstName', u.profile?.firstName || '');
         setValue('lastName', u.profile?.lastName || '');
         setValue('phone', u.phone || '');

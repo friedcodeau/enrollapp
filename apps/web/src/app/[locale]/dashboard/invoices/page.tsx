@@ -1,16 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { api } from '../../../../lib/api';
+import { api, UserContext } from '../../../../lib/api';
 import { 
-  Calendar, 
   CreditCard, 
   DollarSign, 
   Download, 
   FileText, 
   Plus, 
   Receipt, 
-  User, 
   Check, 
   X, 
   ArrowLeft, 
@@ -46,18 +44,18 @@ interface Invoice {
     address?: string | null;
     phone?: string | null;
   };
-  payments: any[];
+  payments: unknown[];
 }
 
 interface EnrollmentPeriod {
   id: string;
   name: string;
   status: string;
-  feeStructure: any;
+  feeStructure: Record<string, unknown> | null;
 }
 
 export default function InvoicesPage() {
-  const [user, setUser] = useState<any | null>(null);
+  const [user, setUser] = useState<UserContext | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [periods, setPeriods] = useState<EnrollmentPeriod[]>([]);
   const [loading, setLoading] = useState(true);
@@ -85,7 +83,7 @@ export default function InvoicesPage() {
   useEffect(() => {
     async function init() {
       setLoading(true);
-      const profileRes = await api.get<any>('/profiles/me');
+      const profileRes = await api.get<UserContext>('/profiles/me');
       if (profileRes.success && profileRes.data) {
         setUser(profileRes.data);
         await loadInvoices(profileRes.data.role);
@@ -100,7 +98,7 @@ export default function InvoicesPage() {
     init();
   }, []);
 
-  async function loadInvoices(role: string) {
+  async function loadInvoices(_role: string) {
     const res = await api.get<Invoice[]>('/invoices');
     if (res.success && res.data) {
       setInvoices(res.data);
@@ -112,7 +110,7 @@ export default function InvoicesPage() {
   async function loadEnrollmentPeriods() {
     const res = await api.get<EnrollmentPeriod[]>('/enrollment-periods');
     if (res.success && res.data) {
-      setPeriods(res.data.filter((p: any) => p.status === 'ACTIVE' || p.status === 'DRAFT'));
+      setPeriods(res.data.filter((p) => p.status === 'ACTIVE' || p.status === 'DRAFT'));
       if (res.data.length > 0) {
         setSelectedPeriodId(res.data[0].id);
       }
@@ -150,14 +148,14 @@ export default function InvoicesPage() {
 
     const payload = dueDateInput ? { dueDate: new Date(dueDateInput).toISOString() } : {};
     
-    const res = await api.post<any>(`/invoices/enrollment-periods/${selectedPeriodId}/generate`, payload);
+    const res = await api.post<{ message?: string; generatedCount?: number }>(`/invoices/enrollment-periods/${selectedPeriodId}/generate`, payload);
     setGenLoading(false);
 
     if (res.success && res.data) {
       setSuccessMsg(res.data.message || `Successfully generated ${res.data.generatedCount} invoices.`);
       setGenerateOpen(false);
       setDueDateInput('');
-      await loadInvoices(user.role);
+      if (user) await loadInvoices(user.role);
     } else {
       setErrorMsg(res.error?.message || 'Failed to generate invoices.');
     }
@@ -179,7 +177,7 @@ export default function InvoicesPage() {
       transactionReference: paymentRef || 'Manual Payment Record'
     };
 
-    const res = await api.post<any>(`/invoices/${selectedInvoice.id}/pay`, payload);
+    const res = await api.post<unknown>(`/invoices/${selectedInvoice.id}/pay`, payload);
     setPayLoading(false);
 
     if (res.success) {
@@ -188,7 +186,7 @@ export default function InvoicesPage() {
       setPaymentAmount('');
       setPaymentRef('');
       setSelectedInvoice(null);
-      await loadInvoices(user.role);
+      if (user) await loadInvoices(user.role);
     } else {
       setErrorMsg(res.error?.message || 'Failed to record payment.');
     }
@@ -225,7 +223,7 @@ export default function InvoicesPage() {
     );
   }
 
-  const isStaff = ['OWNER', 'ADMIN', 'ACCOUNTANT'].includes(user?.role);
+  const isStaff = ['OWNER', 'ADMIN', 'ACCOUNTANT'].includes(user?.role ?? '');
 
   return (
     <main className="relative flex min-h-screen flex-col bg-slate-950 text-slate-100 p-6 md:p-8 overflow-x-hidden">

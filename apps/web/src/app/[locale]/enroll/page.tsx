@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { api, setTokens, setUserContext, getUserContext } from '../../../lib/api';
-import { Calendar, Users, DollarSign, Award, LogIn, UserPlus, CheckCircle, Plus, Sparkles, Building, Phone, MapPin } from 'lucide-react';
+import { api, setTokens, setUserContext, getUserContext, UserContext } from '../../../lib/api';
+import { Calendar, Users, LogIn, UserPlus, CheckCircle, Sparkles, Building, Phone, MapPin } from 'lucide-react';
 
 interface Grade {
   id: string;
@@ -80,7 +80,7 @@ export default function PublicEnrollPage() {
   // Wizard states
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1); // 1: Child details, 2: Submit confirmation, 3: Success
   const [childrenList, setChildrenList] = useState<Child[]>([]);
-  const [childrenLoading, setChildrenLoading] = useState(false);
+  const [, setChildrenLoading] = useState(false);
   const [selectedChildId, setSelectedChildId] = useState<string>('new');
   
   // New Child Form states
@@ -171,7 +171,7 @@ export default function PublicEnrollPage() {
       phone: phone || undefined,
     };
 
-    const res = await api.post<{ accessToken: string; refreshToken: string; user: any }>('/auth/register/parent', data);
+    const res = await api.post<{ accessToken: string; refreshToken: string; user: UserContext }>('/auth/register/parent', data);
     setAuthLoading(false);
 
     if (res.success && res.data) {
@@ -189,7 +189,7 @@ export default function PublicEnrollPage() {
     setAuthLoading(true);
     setAuthError(null);
 
-    const res = await api.post<{ accessToken: string; refreshToken: string; user: any }>('/auth/login', {
+    const res = await api.post<{ accessToken: string; refreshToken: string; user: UserContext }>('/auth/login', {
       email: authEmail,
       password,
     });

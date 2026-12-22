@@ -18,7 +18,7 @@ interface Branch {
   name: string;
   address: string | null;
   phone: string | null;
-  settings: any;
+  settings: Record<string, unknown> | null;
   createdAt: string;
 }
 
@@ -57,7 +57,7 @@ export default function BranchesPage() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const res = await api.post<any>('/operations/branches', {
+    const res = await api.post<Branch>('/operations/branches', {
       name: name.trim(),
       address: address.trim() || undefined,
       phone: phone.trim() || undefined

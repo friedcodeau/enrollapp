@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { 
   ArrowRight, 
-  Check, 
   Activity, 
   MessageSquare, 
   Users, 
@@ -17,8 +16,7 @@ import {
   Sparkles, 
   ShieldCheck, 
   Clock, 
-  ArrowUpRight,
-  GraduationCap
+  ArrowUpRight
 } from 'lucide-react';
 import { api } from '../../lib/api';
 
@@ -99,7 +97,7 @@ export default function IndexPage() {
           // Fallback to mock data if DB has no organizations
           setOrganizations(mockOrgs);
         }
-      } catch (err) {
+      } catch {
         setOrganizations(mockOrgs);
       } finally {
         setLoadingOrgs(false);

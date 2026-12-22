@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { api } from '../../../../lib/api';
+import { api, UserContext } from '../../../../lib/api';
 import {
   ArrowLeft,
   FileText,
@@ -65,7 +65,7 @@ interface ChildOption {
 }
 
 export default function DocumentsPage() {
-  const [currentUser, setCurrentUser] = useState<any | null>(null);
+  const [currentUser, setCurrentUser] = useState<UserContext | null>(null);
   const [requests, setRequests] = useState<DocumentRequest[]>([]);
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
@@ -97,7 +97,7 @@ export default function DocumentsPage() {
   useEffect(() => {
     async function init() {
       setLoading(true);
-      const profileRes = await api.get<any>('/profiles/me');
+      const profileRes = await api.get<UserContext>('/profiles/me');
       if (profileRes.success && profileRes.data) {
         setCurrentUser(profileRes.data);
         await fetchData(profileRes.data.role);
@@ -128,14 +128,14 @@ export default function DocumentsPage() {
       }
 
       // Fetch all children for child-specific requests
-      const childrenRes = await api.get<any>('/children');
+      const childrenRes = await api.get<ChildOption[]>('/children');
       if (childrenRes.success && childrenRes.data) {
         setChildren(childrenRes.data);
         if (childrenRes.data.length > 0) setReqChildId(childrenRes.data[0].id);
       }
     } else {
       // Fetch parent's children
-      const childrenRes = await api.get<any>('/children');
+      const childrenRes = await api.get<ChildOption[]>('/children');
       if (childrenRes.success && childrenRes.data) {
         setChildren(childrenRes.data);
         if (childrenRes.data.length > 0) setSelectedChildId(childrenRes.data[0].id);
@@ -160,7 +160,7 @@ export default function DocumentsPage() {
       childId: reqTargetType === 'CHILD' ? reqChildId : undefined
     };
 
-    const res = await api.post<any>('/operations/documents/requests', payload);
+    const res = await api.post<unknown>('/operations/documents/requests', payload);
     setActionLoading(false);
 
     if (res.success) {
@@ -168,7 +168,7 @@ export default function DocumentsPage() {
       setReqName('');
       setReqDescription('');
       setReqDueDate('');
-      await fetchData(currentUser.role);
+      if (currentUser) await fetchData(currentUser.role);
     } else {
       setErrorMsg(res.error?.message || 'Failed to create document request.');
     }
@@ -192,7 +192,7 @@ export default function DocumentsPage() {
 
     try {
       // Get presigned URL
-      const presignRes = await api.get<any>(
+      const presignRes = await api.get<{ uploadUrl: string; fileUrl: string; isMock?: boolean }>(
         `/operations/documents/presigned-url?filename=${encodeURIComponent(
           fileToUpload.name
         )}&contentType=${encodeURIComponent(fileToUpload.type)}`
@@ -249,17 +249,18 @@ export default function DocumentsPage() {
         size: fileToUpload.size
       };
 
-      const saveRes = await api.post<any>('/operations/documents', payload);
+      const saveRes = await api.post<unknown>('/operations/documents', payload);
       if (saveRes.success) {
         setSuccessMsg(`Document "${payload.name}" uploaded successfully and is pending review.`);
         setFileToUpload(null);
         setSelectedRequest(null);
-        await fetchData(currentUser.role);
+        if (currentUser) await fetchData(currentUser.role);
       } else {
         setErrorMsg(saveRes.error?.message || 'Failed to record document metadata.');
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'File upload failed.');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'File upload failed.';
+      setErrorMsg(message);
     } finally {
       setUploading(false);
     }
@@ -271,14 +272,14 @@ export default function DocumentsPage() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const res = await api.put<any>(`/operations/documents/${docId}/status`, {
+    const res = await api.put<unknown>(`/operations/documents/${docId}/status`, {
       status: 'APPROVED'
     });
     setActionLoading(false);
 
     if (res.success) {
       setSuccessMsg('Document approved successfully.');
-      await fetchData(currentUser.role);
+      if (currentUser) await fetchData(currentUser.role);
     } else {
       setErrorMsg(res.error?.message || 'Failed to approve document.');
     }
@@ -293,7 +294,7 @@ export default function DocumentsPage() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const res = await api.put<any>(`/operations/documents/${rejectingDocId}/status`, {
+    const res = await api.put<unknown>(`/operations/documents/${rejectingDocId}/status`, {
       status: 'REJECTED',
       rejectionReason: rejectionReason.trim()
     });
@@ -303,7 +304,7 @@ export default function DocumentsPage() {
       setSuccessMsg('Document rejected successfully. Rejection feedback sent to parent.');
       setRejectingDocId(null);
       setRejectionReason('');
-      await fetchData(currentUser.role);
+      if (currentUser) await fetchData(currentUser.role);
     } else {
       setErrorMsg(res.error?.message || 'Failed to reject document.');
     }

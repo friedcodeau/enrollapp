@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { LoginInputSchema, LoginInput } from '@enroll/shared';
-import { api, setTokens, setUserContext } from '../../../lib/api';
+import { api, setTokens, setUserContext, UserContext } from '../../../lib/api';
 import Link from 'next/link';
 
 export default function LoginPage() {
@@ -23,11 +23,11 @@ export default function LoginPage() {
     setLoading(true);
     setErrorMsg(null);
 
-    const res = await api.post('/auth/login', data);
+    const res = await api.post<{ accessToken: string; refreshToken: string; user: UserContext }>('/auth/login', data);
     setLoading(false);
 
     if (res.success && res.data) {
-      const authData = res.data as any;
+      const authData = res.data;
       setTokens(authData.accessToken, authData.refreshToken);
       setUserContext(authData.user);
       

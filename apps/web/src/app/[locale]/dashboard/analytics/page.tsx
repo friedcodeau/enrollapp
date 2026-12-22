@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { api } from '../../../../lib/api';
+import { api, UserContext } from '../../../../lib/api';
 import {
   ArrowLeft,
   Loader2,
@@ -9,7 +9,6 @@ import {
   DollarSign,
   Users,
   Award,
-  Calendar,
   Building,
   TrendingUp,
   AlertCircle
@@ -24,43 +23,48 @@ import {
   Legend,
   LineChart,
   Line,
-  CartesianGrid,
-  PieChart,
-  Pie,
-  Cell
+  CartesianGrid
 } from 'recharts';
 
 interface BranchOption {
   id: string;
   name: string;
+  room?: string | null;
+}
+
+interface AnalyticsMetrics {
+  enrollmentRates: { name: string; enrolled: number; capacity: number; rate: number }[];
+  attendanceTrends: { date: string; presentRate: number; lateRate: number; absentRate: number }[];
+  revenueSummary: { periodName: string; invoiced: number; collected: number; outstanding: number }[];
+  capacityUtilization: { name: string; enrolled: number; capacity: number }[];
 }
 
 export default function AnalyticsPage() {
   const [isMounted, setIsMounted] = useState(false);
-  const [currentUser, setCurrentUser] = useState<any | null>(null);
+  const [currentUser, setCurrentUser] = useState<UserContext | null>(null);
   const [branches, setBranches] = useState<BranchOption[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
   
   // Metrics states
-  const [metrics, setMetrics] = useState<any | null>(null);
+  const [metrics, setMetrics] = useState<AnalyticsMetrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [exportLoading, setExportLoading] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Form states for attendance export
-  const [classes, setClasses] = useState<any[]>([]);
+  const [classes, setClasses] = useState<BranchOption[]>([]);
   const [selectedClassId, setSelectedClassId] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
   // Form states for financial export
-  const [periods, setPeriods] = useState<any[]>([]);
+  const [periods, setPeriods] = useState<BranchOption[]>([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState('');
 
   useEffect(() => {
     setIsMounted(true);
     async function init() {
-      const profileRes = await api.get<any>('/profiles/me');
+      const profileRes = await api.get<UserContext>('/profiles/me');
       if (profileRes.success && profileRes.data) {
         const user = profileRes.data;
         setCurrentUser(user);
@@ -84,7 +88,7 @@ export default function AnalyticsPage() {
   async function fetchAnalytics(branchId: string) {
     setLoading(true);
     const query = branchId ? `?branchId=${branchId}` : '';
-    const res = await api.get<any>(`/operations/analytics${query}`);
+    const res = await api.get<AnalyticsMetrics>(`/operations/analytics${query}`);
     if (res.success && res.data) {
       setMetrics(res.data);
     } else {
@@ -94,13 +98,13 @@ export default function AnalyticsPage() {
   }
 
   async function fetchExportDropdowns() {
-    const classRes = await api.get<any[]>('/classes');
+    const classRes = await api.get<BranchOption[]>('/classes');
     if (classRes.success && classRes.data) {
       setClasses(classRes.data);
       if (classRes.data.length > 0) setSelectedClassId(classRes.data[0].id);
     }
 
-    const periodsRes = await api.get<any[]>('/enrollment-periods');
+    const periodsRes = await api.get<BranchOption[]>('/enrollment-periods');
     if (periodsRes.success && periodsRes.data) {
       setPeriods(periodsRes.data);
       if (periodsRes.data.length > 0) setSelectedPeriodId(periodsRes.data[0].id);
@@ -146,7 +150,7 @@ export default function AnalyticsPage() {
       document.body.appendChild(a);
       a.click();
       a.remove();
-    } catch (err: any) {
+    } catch {
       setErrorMsg('Failed to download CSV report.');
     } finally {
       setExportLoading(null);
@@ -178,7 +182,7 @@ export default function AnalyticsPage() {
       document.body.appendChild(a);
       a.click();
       a.remove();
-    } catch (err: any) {
+    } catch {
       setErrorMsg('Failed to download PDF report.');
     } finally {
       setExportLoading(null);
@@ -186,10 +190,6 @@ export default function AnalyticsPage() {
   };
 
   if (!isMounted) return null;
-
-  // Chart Color Palettes
-  const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
-  const PIE_COLORS = ['#6366f1', '#10b981', '#ef4444']; // Indigo, Emerald, Red
 
   return (
     <main className="relative min-h-screen bg-slate-950 text-slate-100 p-6">
@@ -221,7 +221,7 @@ export default function AnalyticsPage() {
                 className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:outline-none"
               >
                 <option value="">Consolidated (All Branches)</option>
-                <option value={currentUser.organizationId}>Main Organization</option>
+                <option value={currentUser.organizationId ?? ''}>Main Organization</option>
                 {branches.map(b => (
                   <option key={b.id} value={b.id}>{b.name}</option>
                 ))}
@@ -257,7 +257,7 @@ export default function AnalyticsPage() {
                   <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Enrollment Rate</span>
                   <h3 className="text-lg font-bold text-slate-200 mt-0.5">
                     {metrics.enrollmentRates.length > 0 
-                      ? `${(metrics.enrollmentRates.reduce((acc: number, val: any) => acc + val.rate, 0) / metrics.enrollmentRates.length).toFixed(1)}%`
+                      ? `${(metrics.enrollmentRates.reduce((acc, val) => acc + val.rate, 0) / metrics.enrollmentRates.length).toFixed(1)}%`
                       : '0.0%'}
                   </h3>
                 </div>
@@ -284,7 +284,7 @@ export default function AnalyticsPage() {
                 <div>
                   <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Invoiced Revenue</span>
                   <h3 className="text-lg font-bold text-slate-200 mt-0.5">
-                    ${metrics.revenueSummary.reduce((acc: number, val: any) => acc + val.invoiced, 0).toLocaleString()}
+                    ${metrics.revenueSummary.reduce((acc, val) => acc + val.invoiced, 0).toLocaleString()}
                   </h3>
                 </div>
               </div>

@@ -6,15 +6,12 @@ import {
   Plus, 
   Users, 
   Mail, 
-  ShieldAlert, 
   ArrowLeft,
   X,
   Copy,
   Check,
-  Briefcase,
   User,
   BadgeAlert,
-  Loader2,
   MessageSquare
 } from 'lucide-react';
 

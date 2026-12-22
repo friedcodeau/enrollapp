@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { StaffRegisterInputSchema, StaffRegisterInput } from '@enroll/shared';
-import { api, setTokens, setUserContext } from '../../../../lib/api';
+import { api, setTokens, setUserContext, UserContext } from '../../../../lib/api';
 import { Shield, Lock, User, Phone } from 'lucide-react';
 
 export default function StaffRegisterPage() {
@@ -43,7 +43,7 @@ export default function StaffRegisterPage() {
     setLoading(true);
     setErrorMsg(null);
 
-    const res = await api.post<{ accessToken: string; refreshToken: string; user: any }>(
+    const res = await api.post<{ accessToken: string; refreshToken: string; user: UserContext }>(
       `/auth/register/staff?token=${encodeURIComponent(token)}`,
       data
     );

@@ -44,3 +44,14 @@ Thumbs.db
 /packages/database/prisma/migrations/
 /packages/database/prisma/*.db
 /packages/database/prisma/*.db-journal
+
+# Turborepo cache and build logs
+.turbo/
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# Runtime uploads
+apps/api/public/uploads/*
+!apps/api/public/uploads/.gitkeep
+

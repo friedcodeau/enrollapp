@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ParentRegisterInputSchema, ParentRegisterInput } from '@enroll/shared';
-import { api, setTokens, setUserContext } from '../../../../lib/api';
+import { api, setTokens, setUserContext, UserContext } from '../../../../lib/api';
 import Link from 'next/link';
 
 export default function ParentRegisterPage() {
@@ -52,7 +52,7 @@ export default function ParentRegisterPage() {
     setLoading(true);
     setErrorMsg(null);
 
-    const res = await api.post<{ accessToken: string; refreshToken: string; user: any }>('/auth/register/parent', data);
+    const res = await api.post<{ accessToken: string; refreshToken: string; user: UserContext }>('/auth/register/parent', data);
     setLoading(false);
 
     if (res.success && res.data) {
